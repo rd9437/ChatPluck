@@ -497,18 +497,18 @@ shareDomainText.textContent = siteDomain;
 function shareMessageFor(network) {
   const label = lastData && lastData.platformLabel ? lastData.platformLabel : null;
   const base = label
-    ? `Just pulled a ${label} conversation into clean, plain text with ChatExtractor.`
-    : `ChatExtractor turns any public AI chat share link (ChatGPT, Claude, Gemini, Grok, Meta AI, Perplexity) into clean, plain text you can copy or download.`;
+    ? `Just extracted and summarized a ${label} conversation with ChatPluck.`
+    : `ChatPluck extracts and summarizes public AI conversations from ChatGPT, Claude, Gemini, Grok, Meta AI, and Perplexity. Copy, download, or generate instant summaries in one click.`;
 
   switch (network) {
     case 'whatsapp':
-      return `${base} Paste a share link, get a readable transcript in seconds — try it:`;
+      return `${base} Paste a share link, extract the conversation, and get an instant AI summary — try it:`;
     case 'telegram':
-      return `${base} No signup, nothing stored — just paste and extract.`;
+      return `${base} No signup, nothing stored — extract, summarize, and export AI conversations in seconds.`;
     case 'reddit':
       return label
-        ? `I used ChatExtractor to turn a ${label} share link into a clean, readable transcript — no signup, nothing stored.`
-        : `A free tool that turns public AI chat share links into clean, plain-text transcripts — no signup, nothing stored.`;
+        ? `I used ChatPluck to extract and summarize a ${label} conversation from a share link. No signup, nothing stored.`
+        : `A free tool that extracts, summarizes, and exports public AI chat share links. Supports ChatGPT, Claude, Gemini, Grok, Meta AI, and Perplexity.`;
     case 'x':
       return `${base} No login, no storage, just clean text. ⚡`;
     default:

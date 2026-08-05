@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ChatPluck — Extract & Summarize AI Conversations</title>
+<meta name="description" content="Paste a public ChatGPT, Claude, Gemini, Grok, Meta AI, or Perplexity share link and pull the whole conversation out as clean, plain text.">
+
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://chatpluck.onrender.com">
+<meta property="og:title" content="ChatPluck — Extract & Summarize AI Conversations">
+<meta property="og:description" content="Paste a public ChatGPT, Claude, Gemini, Grok, Meta AI, or Perplexity share link and pull the whole conversation out as clean, plain text.">
+<meta property="og:image" content="https://chatpluck.onrender.com/ChatPluck.png">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ChatPluck — Extract & Summarize AI Conversations">
+<meta name="twitter:description" content="Paste a public ChatGPT, Claude, Gemini, Grok, Meta AI, or Perplexity share link and pull the whole conversation out as clean, plain text.">
+<meta name="twitter:image" content="https://chatpluck.onrender.com/ChatPluck.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+  <div class="wrap">
+
+    <div class="nameplate">
+      <h1>Chat<span>Pluck</span></h1>
+      <span class="cursor" aria-hidden="true"></span>
+    </div>
+    <p class="subtitle">Paste a public share link, pull the whole conversation out as clean, plain text, and optionally summarize it in one click.</p>
+
+    <div class="legend" id="legend">
+      <span class="legend-item" data-example="https://chatgpt.com/share/" style="--dot: var(--pf-chatgpt)"><span class="legend-dot"></span>chatgpt.com/share/…</span>
+      <span class="legend-item" data-example="https://claude.ai/share/" style="--dot: var(--pf-claude)"><span class="legend-dot"></span>claude.ai/share/…</span>
+      <span class="legend-item" data-example="https://share.gemini.google/" style="--dot: var(--pf-gemini)"><span class="legend-dot"></span>share.gemini.google/…</span>
+      <span class="legend-item" data-example="https://grok.com/share/" style="--dot: var(--pf-grok)"><span class="legend-dot"></span>grok.com/share/…</span>
+      <span class="legend-item" data-example="https://meta.ai/share/" style="--dot: var(--pf-metaai)"><span class="legend-dot"></span>meta.ai/share/…</span>
+      <span class="legend-item" data-example="https://perplexity.ai/search/" style="--dot: var(--pf-perplexity)"><span class="legend-dot"></span>perplexity.ai/search/…</span>
+    </div>
+
+    <div class="panel">
+      <label for="urlInput">Share URL</label>
+      <div class="input-row">
+        <div class="input-shell" id="inputShell">
+          <span class="prompt-glyph">&gt;</span>
+          <input type="text" id="urlInput" placeholder="https://chatgpt.com/share/..." autocomplete="off" spellcheck="false" />
+          <span class="pf-badge" id="pfBadge"><span class="legend-dot"></span><span id="pfBadgeLabel"></span></span>
+          <button class="clear-btn" id="clearBtn" type="button" aria-label="Clear input">&times;</button>
+          <span class="scan-line" id="scanLine"></span>
+        </div>
+        <button id="extractBtn">
+          <span class="spinner"></span>
+          <span class="btn-label">Extract</span>
+        </button>
+      </div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="result" id="result">
+      <div class="ticket">
+        <div class="ticket-header">
+          <span class="ticket-meta" id="resultMeta"></span>
+          <div class="actions">
+            <div class="view-toggle" id="viewToggle">
+              <button type="button" data-view="parsed" class="is-active">Parsed</button>
+              <button type="button" data-view="raw">Raw</button>
+            </div>
+            <div class="view-toggle" id="copySourceToggle" style="display:none">
+              <button type="button" data-source="summary" class="is-active">Summary</button>
+              <button type="button" data-source="full">Full text</button>
+            </div>
+            <span class="ai-glow-wrap"><button class="secondary-btn" id="summarizeBtn">Summarize</button></span>
+            <button class="secondary-btn" id="copyBtn">Copy</button>
+            <button class="secondary-btn" id="downloadBtn">Download .txt</button>
+          </div>
+        </div>
+        <div class="tear"></div>
+      </div>
+      <div class="transcript" id="transcript"></div>
+      <div class="transcript" id="summaryBox" style="display:none"></div>
+      <textarea id="output" readonly></textarea>
+    </div>
+
+    <div class="info-grid">
+      <div class="panel info-panel">
+        <p class="eyebrow">how it works</p>
+        <ul>
+          <li><strong>Paste a link:</strong> drop in any public share link from a supported platform.</li>
+          <li><strong>We read the conversation:</strong> the page is fetched and the messages are pulled out automatically.</li>
+          <li><strong>Get clean text:</strong> UI clutter is stripped away, leaving a plain transcript you can copy or download.</li>
+          <li><strong>Summarize it (optional):</strong> click Summarize for a short AI-written summary, then toggle between the summary and the full text any time.</li>
+        </ul>
+      </div>
+
+      <div class="panel info-panel">
+        <p class="eyebrow">privacy</p>
+        <ul>
+          <li><strong>Public links only:</strong> only extract from links you have the right to view — your own shares, or ones shared with you.</li>
+          <li><strong>Nothing is stored:</strong> each request is processed and discarded; conversations aren't logged or kept.</li>
+          <li><strong>Summarizing is opt-in:</strong> text is only sent to a third-party AI service if you click Summarize — extracting and viewing text never does.</li>
+          <li><strong>Yours to keep:</strong> download or copy the result any time — it isn't saved on our end.</li>
+        </ul>
+      </div>
+    </div>
+
+    <footer>
+      <a href="terms.html">Terms &amp; Conditions</a>
+      <span class="footer-sep">·</span>
+      <a href="privacy.html">Privacy Policy</a>
+      <span class="footer-sep">·</span>
+      <button type="button" class="footer-share-btn" id="footerShareBtn">Share</button>
+    </footer>
+
+    <div class="share-overlay" id="shareOverlay" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+      <div class="share-modal">
+        <button class="share-close" id="shareCloseBtn" type="button" aria-label="Close share dialog">&times;</button>
+
+        <div class="share-modal-header">
+          <h2 id="shareTitle">Share Chat<span>Pluck</span></h2>
+        </div>
+
+        <div class="share-section-row">
+          <p class="share-section-label">Site Link</p>
+          <button class="share-refresh-btn" id="refreshStatusBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>
+            Refresh Status
+          </button>
+        </div>
+
+        <div class="share-domain-card">
+          <div>
+            <div class="share-domain-name">
+              <span id="shareDomainText">chatpluck.onrender.com</span>
+              <button class="icon-btn" id="copyDomainBtn" type="button" aria-label="Copy link" title="Copy link">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+              <button class="icon-btn" id="bookmarkBtn" type="button" aria-label="Bookmark this page" title="Bookmark">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>
+              </button>
+            </div>
+            <div class="share-domain-sub">Installation domain</div>
+          </div>
+          <div class="share-domain-actions">
+            <span class="share-status" id="shareStatusIndicator"><span class="share-status-dot"></span><span id="shareStatusText">online</span></span>
+          </div>
+        </div>
+
+        <div class="share-grid">
+          <a class="share-btn share-whatsapp" id="shareWhatsapp" href="#" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.39 1.26 4.81L2 22l5.41-1.42a9.87 9.87 0 0 0 4.63 1.18h.01c5.46 0 9.9-4.45 9.9-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.8 14.11c-.24.68-1.4 1.32-1.93 1.36-.5.05-1.03.24-3.45-.72-2.9-1.15-4.75-4.06-4.9-4.25-.14-.19-1.17-1.55-1.17-2.96 0-1.4.74-2.09 1-2.38.26-.28.57-.35.76-.35.19 0 .38 0 .55.01.18.01.42-.07.65.5.24.58.81 2 .88 2.14.07.15.12.32.02.51-.1.19-.15.31-.3.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.03 1.12 1 2.06 1.31 2.35 1.46.29.15.46.13.63-.08.17-.21.72-.84.91-1.13.19-.29.38-.24.65-.14.26.1 1.67.79 1.96.93.29.15.48.22.55.34.07.13.07.75-.17 1.43z"/></svg>
+            Share on WhatsApp
+          </a>
+          <a class="share-btn share-telegram" id="shareTelegram" href="#" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.94 4.4a1.4 1.4 0 0 0-1.9-.68L2.6 11.02c-.98.4-.97 1.46.02 1.8l4.5 1.53 1.72 5.4c.24.75 1.14.96 1.71.4l2.5-2.42 4.4 3.24c.72.53 1.75.14 1.93-.73l3.55-16.4a1.4 1.4 0 0 0-.99-1.44zM9.7 14.9l-1.02 3.2-1.03-3.26 9.85-6.34-7.8 6.4z"/></svg>
+            Share on Telegram
+          </a>
+          <a class="share-btn share-reddit" id="shareReddit" href="#" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 12a2.6 2.6 0 0 0-4.42-1.9c-1.24-.83-2.9-1.36-4.72-1.44l.9-3.99 2.85.64a1.8 1.8 0 1 0 .2-.9l-3.2-.72a.45.45 0 0 0-.53.34l-1 4.6c-1.85.06-3.53.6-4.78 1.44A2.6 2.6 0 1 0 3.83 14a3.3 3.3 0 0 0-.03.46c0 2.68 3.22 4.86 7.2 4.86s7.2-2.18 7.2-4.86c0-.15-.01-.3-.03-.45A2.6 2.6 0 0 0 22 12zM7.1 13.1a1.2 1.2 0 1 1 2.4 0 1.2 1.2 0 0 1-2.4 0zm7.28 3.5a4.6 4.6 0 0 1-4.76 0 .4.4 0 0 1 .5-.63 3.8 3.8 0 0 0 3.75 0 .4.4 0 1 1 .5.63zm-.08-2.3a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4z"/></svg>
+            Share on Reddit
+          </a>
+          <a class="share-btn share-x" id="shareX" href="#" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.24 2H21l-6.5 7.43L22 22h-6.6l-5.16-6.75L4.3 22H1.5l7-8.02L2 2h6.75l4.66 6.16L18.24 2zm-1.16 18h1.83L7 4h-1.9l11.98 16z"/></svg>
+            Share on X
+          </a>
+        </div>
+
+        <p class="share-toast" id="shareToast"></p>
+      </div>
+    </div>
+  </div>
+
+<script>
+const urlInput = document.getElementById('urlInput');
+const inputShell = document.getElementById('inputShell');
+const scanLine = document.getElementById('scanLine');
+const extractBtn = document.getElementById('extractBtn');
+const statusEl = document.getElementById('status');
+const resultEl = document.getElementById('result');
+const resultMeta = document.getElementById('resultMeta');
+const output = document.getElementById('output');
+const transcript = document.getElementById('transcript');
+const copyBtn = document.getElementById('copyBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+const clearBtn = document.getElementById('clearBtn');
+const pfBadge = document.getElementById('pfBadge');
+const pfBadgeLabel = document.getElementById('pfBadgeLabel');
+const viewToggle = document.getElementById('viewToggle');
+const legend = document.getElementById('legend');
+const summarizeBtn = document.getElementById('summarizeBtn');
+const copySourceToggle = document.getElementById('copySourceToggle');
+const summaryBox = document.getElementById('summaryBox');
+
+const PLATFORMS = {
+  'chatgpt.com': 'chatgpt',
+  'chat.openai.com': 'chatgpt',
+  'claude.ai': 'claude',
+  'gemini.google.com': 'gemini',
+  'gemini.google': 'gemini',
+  'g.co': 'gemini',
+  'grok.com': 'grok',
+  'x.ai': 'grok',
+  'meta.ai': 'metaai',
+  'perplexity.ai': 'perplexity',
+};
+const PLATFORM_LABELS = {
+  chatgpt: 'ChatGPT',
+  claude: 'Claude',
+  gemini: 'Gemini',
+  grok: 'Grok',
+  metaai: 'Meta AI',
+  perplexity: 'Perplexity',
+};
+
+function detectPlatform(urlStr) {
+  try {
+    const host = new URL(urlStr).hostname.replace(/^www\./, '');
+    for (const domain of Object.keys(PLATFORMS)) {
+      if (host === domain || host.endsWith('.' + domain)) return PLATFORMS[domain];
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+let currentView = 'parsed';
+let lastData = null;
+let lastSummary = null;
+let copySource = 'full'; 
+
+urlInput.addEventListener('focus', () => inputShell.classList.add('active'));
+urlInput.addEventListener('blur', () => inputShell.classList.remove('active'));
+
+urlInput.addEventListener('input', () => {
+  clearBtn.classList.toggle('show', urlInput.value.length > 0);
+
+  const value = urlInput.value.trim();
+  if (!value) {
+    pfBadge.classList.remove('show', 'unrecognized');
+    return;
+  }
+  const platform = detectPlatform(value);
+  if (platform) {
+    pfBadge.classList.add('show');
+    pfBadge.classList.remove('unrecognized');
+    pfBadge.style.setProperty('--dot', `var(--pf-${platform})`);
+    pfBadgeLabel.textContent = PLATFORM_LABELS[platform];
+  } else if (/^https?:\/\//i.test(value)) {
+    pfBadge.classList.add('show', 'unrecognized');
+    pfBadge.style.setProperty('--dot', 'var(--pf-unknown)');
+    pfBadgeLabel.textContent = 'Unrecognized';
+  } else {
+    pfBadge.classList.remove('show', 'unrecognized');
+  }
+});
+
+clearBtn.addEventListener('click', () => {
+  urlInput.value = '';
+  urlInput.focus();
+  urlInput.dispatchEvent(new Event('input'));
+});
+
+legend.addEventListener('click', (e) => {
+  const item = e.target.closest('.legend-item');
+  if (!item) return;
+  urlInput.value = item.dataset.example;
+  urlInput.focus();
+  urlInput.dispatchEvent(new Event('input'));
+});
+
+function setStatus(text, kind) {
+  statusEl.textContent = text;
+  statusEl.className = 'status' + (kind ? ' ' + kind : '');
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function renderTranscript(data) {
+  const turns = Array.isArray(data.turns) ? data.turns : null;
+  if (!turns || !turns.length) {
+    transcript.innerHTML = `<div class="turn"><div class="turn-text">No parsed turns available for this response — showing raw text instead.</div></div>`;
+    return;
+  }
+  transcript.innerHTML = turns.map((t, i) => {
+    const platformKey = data.platform && PLATFORM_LABELS[data.platform] ? data.platform : null;
+    const color = t.isUser ? 'var(--muted)' : (platformKey ? `var(--pf-${platformKey})` : 'var(--accent)');
+    return `
+      <div class="turn${t.isUser ? ' is-user' : ''}" style="animation-delay:${Math.min(i * 25, 400)}ms">
+        <div class="turn-speaker" style="--speaker-color:${color}"><span class="pf-dot"></span>${escapeHtml(t.speaker || (t.isUser ? 'User' : 'Assistant'))}</div>
+        <div class="turn-text">${escapeHtml(t.text || '')}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function setView(view) {
+  currentView = view;
+  viewToggle.querySelectorAll('button').forEach((b) => b.classList.toggle('is-active', b.dataset.view === view));
+  if (copySource === 'summary') return; 
+  transcript.style.display = view === 'parsed' ? 'block' : 'none';
+  output.style.display = view === 'raw' ? 'block' : 'none';
+}
+
+function setCopySource(source) {
+  copySource = source;
+  copySourceToggle.querySelectorAll('button').forEach((b) => b.classList.toggle('is-active', b.dataset.source === source));
+  if (source === 'summary') {
+    viewToggle.style.display = 'none';
+    transcript.style.display = 'none';
+    output.style.display = 'none';
+    summaryBox.style.display = 'block';
+  } else {
+    viewToggle.style.display = 'flex';
+    summaryBox.style.display = 'none';
+    setView(currentView);
+  }
+}
+
+viewToggle.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-view]');
+  if (!btn) return;
+  setView(btn.dataset.view);
+});
+
+copySourceToggle.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-source]');
+  if (!btn) return;
+  setCopySource(btn.dataset.source);
+});
+
+summarizeBtn.addEventListener('click', async () => {
+  if (!lastData || !lastData.text) return;
+
+  summarizeBtn.disabled = true;
+  const originalLabel = summarizeBtn.textContent;
+  summarizeBtn.textContent = 'Summarizing…';
+  setStatus('Summarizing…', 'loading');
+
+  try {
+    const res = await fetch('/api/summarize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: lastData.text }),
+    });
+
+    let data;
+    try {
+      data = await res.json();
+    } catch {
+      setStatus(`Server returned an unexpected response (HTTP ${res.status}). Try again in a moment.`, 'error');
+      return;
+    }
+
+    if (!res.ok) {
+      setStatus(data.error || 'Could not summarize that conversation.', 'error');
+      return;
+    }
+
+    lastSummary = data.summary;
+    summaryBox.innerHTML = `<div class="turn"><div class="turn-text">${escapeHtml(data.summary).replace(/\n/g, '<br>')}</div></div>`;
+    copySourceToggle.style.display = 'flex';
+    setCopySource('summary');
+    summarizeBtn.textContent = 'Re-summarize';
+    setStatus('Summary ready.', 'success');
+  } catch (err) {
+    setStatus('Network error: ' + err.message, 'error');
+  } finally {
+    summarizeBtn.disabled = false;
+    if (summarizeBtn.textContent === 'Summarizing…') summarizeBtn.textContent = originalLabel;
+  }
+});
+
+async function extract() {
+  const url = urlInput.value.trim();
+  if (!url) {
+    setStatus('Paste a share link first.', 'error');
+    urlInput.focus();
+    return;
+  }
+
+  extractBtn.disabled = true;
+  extractBtn.classList.add('busy');
+  scanLine.classList.add('on');
+  resultEl.style.display = 'none';
+  setStatus('Fetching and parsing…', 'loading');
+
+  lastSummary = null;
+  summaryBox.innerHTML = '';
+  copySourceToggle.style.display = 'none';
+  summarizeBtn.disabled = false;
+  summarizeBtn.textContent = 'Summarize';
+  copySource = 'full';
+  viewToggle.style.display = 'flex';
+
+  try {
+    const res = await fetch('/api/extract', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+
+    let data;
+    try {
+      data = await res.json();
+    } catch {
+      setStatus(
+        `Server returned an unexpected response (HTTP ${res.status}). Try again in a moment.`,
+        'error'
+      );
+      return;
+    }
+
+    if (!res.ok) {
+      setStatus(data.error || 'Something went wrong. Try a different link.', 'error');
+      return;
+    }
+
+    lastData = data;
+    output.value = data.text;
+    renderTranscript(data);
+
+    const platformKey = data.platform && PLATFORM_LABELS[data.platform] ? data.platform : null;
+    const dotColor = platformKey ? `var(--pf-${platformKey})` : 'var(--pf-unknown)';
+    const platformLabel = data.platformLabel || data.platform || 'Unknown';
+    resultMeta.style.setProperty('--dot', dotColor);
+
+    resultEl.style.display = 'block';
+    setView('parsed');
+    setStatus(`Done — pulled ${data.turnCount} turn${data.turnCount === 1 ? '' : 's'} from ${platformLabel}.`, 'success');
+    openShareModal();
+  } catch (err) {
+    setStatus('Network error: ' + err.message, 'error');
+  } finally {
+    extractBtn.disabled = false;
+    extractBtn.classList.remove('busy');
+    scanLine.classList.remove('on');
+  }
+}
+
+extractBtn.addEventListener('click', extract);
+urlInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') extract();
+});
+
+copyBtn.addEventListener('click', async () => {
+  const textToCopy = copySource === 'summary' && lastSummary ? lastSummary : output.value;
+  if (!textToCopy) return;
+  await navigator.clipboard.writeText(textToCopy);
+  const original = copyBtn.textContent;
+  copyBtn.textContent = 'Copied!';
+  copyBtn.classList.add('is-active');
+  setTimeout(() => {
+    copyBtn.textContent = original;
+    copyBtn.classList.remove('is-active');
+  }, 1500);
+});
+
+downloadBtn.addEventListener('click', () => {
+  if (!output.value) return;
+  const platformSlug = lastData && lastData.platform ? lastData.platform : 'conversation';
+  const blob = new Blob([output.value], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${platformSlug}-conversation.txt`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+/* ---- Share overlay ---- */
+const shareOverlay = document.getElementById('shareOverlay');
+const shareCloseBtn = document.getElementById('shareCloseBtn');
+const footerShareBtn = document.getElementById('footerShareBtn');
+const refreshStatusBtn = document.getElementById('refreshStatusBtn');
+const shareStatusIndicator = document.getElementById('shareStatusIndicator');
+const shareStatusText = document.getElementById('shareStatusText');
+const shareDomainText = document.getElementById('shareDomainText');
+const visitSiteBtn = document.getElementById('visitSiteBtn');
+const copyDomainBtn = document.getElementById('copyDomainBtn');
+const bookmarkBtn = document.getElementById('bookmarkBtn');
+const shareToast = document.getElementById('shareToast');
+const shareWhatsapp = document.getElementById('shareWhatsapp');
+const shareTelegram = document.getElementById('shareTelegram');
+const shareReddit = document.getElementById('shareReddit');
+const shareX = document.getElementById('shareX');
+
+const siteUrl = window.location.origin + window.location.pathname;
+const siteDomain = window.location.host || 'chatextractor.app';
+shareDomainText.textContent = siteDomain;
+visitSiteBtn.href = siteUrl;
+
+function shareMessageFor(network) {
+  const label = lastData && lastData.platformLabel ? lastData.platformLabel : null;
+  const base = label
+    ? `Just pulled a ${label} conversation into clean, plain text with ChatExtractor.`
+    : `ChatExtractor turns any public AI chat share link (ChatGPT, Claude, Gemini, Grok, Meta AI, Perplexity) into clean, plain text you can copy or download.`;
+
+  switch (network) {
+    case 'whatsapp':
+      return `${base} Paste a share link, get a readable transcript in seconds — try it:`;
+    case 'telegram':
+      return `${base} No signup, nothing stored — just paste and extract.`;
+    case 'reddit':
+      return label
+        ? `I used ChatExtractor to turn a ${label} share link into a clean, readable transcript — no signup, nothing stored.`
+        : `A free tool that turns public AI chat share links into clean, plain-text transcripts — no signup, nothing stored.`;
+    case 'x':
+      return `${base} No login, no storage, just clean text. ⚡`;
+    default:
+      return base;
+  }
+}
+
+function buildShareLinks() {
+  const url = siteUrl;
+  shareWhatsapp.href = `https://wa.me/?text=${encodeURIComponent(shareMessageFor('whatsapp') + ' ' + url)}`;
+  shareTelegram.href = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(shareMessageFor('telegram'))}`;
+  shareReddit.href = `https://www.reddit.com/submit?url=${encodeURIComponent(url)}&title=${encodeURIComponent(shareMessageFor('reddit'))}`;
+  shareX.href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareMessageFor('x'))}&url=${encodeURIComponent(url)}`;
+}
+
+let shareToastTimer = null;
+function showShareToast(text) {
+  shareToast.textContent = text;
+  shareToast.classList.add('show');
+  clearTimeout(shareToastTimer);
+  shareToastTimer = setTimeout(() => shareToast.classList.remove('show'), 1800);
+}
+
+function openShareModal() {
+  buildShareLinks();
+  shareOverlay.classList.add('show');
+  document.body.style.overflow = 'hidden';
+  shareCloseBtn.focus();
+}
+
+function closeShareModal() {
+  shareOverlay.classList.remove('show');
+  document.body.style.overflow = '';
+}
+
+shareCloseBtn.addEventListener('click', closeShareModal);
+footerShareBtn.addEventListener('click', openShareModal);
+
+shareOverlay.addEventListener('click', (e) => {
+  if (e.target === shareOverlay) closeShareModal();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && shareOverlay.classList.contains('show')) closeShareModal();
+});
+
+refreshStatusBtn.addEventListener('click', async () => {
+  refreshStatusBtn.classList.add('spinning');
+  refreshStatusBtn.disabled = true;
+  try {
+    await fetch(window.location.href, { method: 'HEAD', cache: 'no-store' });
+    shareStatusIndicator.classList.remove('offline');
+    shareStatusText.textContent = 'online';
+  } catch {
+    shareStatusIndicator.classList.add('offline');
+    shareStatusText.textContent = 'offline';
+  } finally {
+    setTimeout(() => {
+      refreshStatusBtn.classList.remove('spinning');
+      refreshStatusBtn.disabled = false;
+    }, 500);
+  }
+});
+
+copyDomainBtn.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(siteUrl);
+    showShareToast('Link copied to clipboard');
+  } catch {
+    showShareToast('Could not copy link');
+  }
+});
+
+bookmarkBtn.addEventListener('click', () => {
+  const isMac = /Mac|iPod|iPhone|iPad/.test(navigator.platform);
+  showShareToast(isMac ? 'Press ⌘+D to bookmark this page' : 'Press Ctrl+D to bookmark this page');
+});
+</script>
+</body>
+</html>

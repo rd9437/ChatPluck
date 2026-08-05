@@ -1,5 +1,7 @@
 # ChatPluck
 
+[![Live Demo](https://img.shields.io/badge/Live-Demo-green?style=for-the-badge)](https://chatpluck.onrender.com/)
+
 Paste a public share link (ChatGPT, Claude, Gemini, Grok, Meta AI, Perplexity)
 and get the full conversation back as clean text and also you can summarize.
 

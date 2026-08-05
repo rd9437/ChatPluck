@@ -480,7 +480,6 @@ const refreshStatusBtn = document.getElementById('refreshStatusBtn');
 const shareStatusIndicator = document.getElementById('shareStatusIndicator');
 const shareStatusText = document.getElementById('shareStatusText');
 const shareDomainText = document.getElementById('shareDomainText');
-const visitSiteBtn = document.getElementById('visitSiteBtn');
 const copyDomainBtn = document.getElementById('copyDomainBtn');
 const bookmarkBtn = document.getElementById('bookmarkBtn');
 const shareToast = document.getElementById('shareToast');
@@ -492,7 +491,6 @@ const shareX = document.getElementById('shareX');
 const siteUrl = window.location.origin + window.location.pathname;
 const siteDomain = window.location.host || 'chatextractor.app';
 shareDomainText.textContent = siteDomain;
-visitSiteBtn.href = siteUrl;
 
 function shareMessageFor(network) {
   const label = lastData && lastData.platformLabel ? lastData.platformLabel : null;

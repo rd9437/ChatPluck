@@ -343,10 +343,12 @@ summarizeBtn.addEventListener('click', async () => {
   setStatus('Summarizing…', 'loading');
 
   try {
+    const textB64 = btoa(unescape(encodeURIComponent(lastData.text)));
+
     const res = await fetch('/api/summarize', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: lastData.text }),
+      body: JSON.stringify({ textB64 }),
     });
 
     let data;

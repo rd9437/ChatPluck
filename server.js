@@ -71,7 +71,7 @@ function getBrowser() {
         ],
       })
       .catch((err) => {
-        browserPromise = null; 
+        browserPromise = null;
         throw err;
       });
   }
@@ -99,7 +99,7 @@ async function autoScroll(page) {
       });
     });
   } catch {
-    
+
   }
 }
 
@@ -138,7 +138,6 @@ async function extractWindowMessages(page) {
           return null;
         }
 
-        // ChatGPT-style conversation tree: { mapping: { id: { message: {...} } } }
         if (node.mapping && typeof node.mapping === 'object') {
           const values = Object.values(node.mapping)
             .map((n) => n && n.message)
@@ -209,11 +208,11 @@ async function fetchRendered(url, platform) {
     try {
       await page.waitForSelector(selector, { timeout: 15000 });
     } catch {
-      
+
     }
 
     await autoScroll(page);
-    await new Promise((r) => setTimeout(r, 1000)); 
+    await new Promise((r) => setTimeout(r, 1000));
 
     const windowMessages = await extractWindowMessages(page);
     const html = await page.content();
@@ -307,29 +306,70 @@ function tryStructuredExtract(html) {
       const found = findMessageArray(json);
       if (found && found.length) messages = found;
     } catch {
-      
+
     }
   });
 
   return turnsFromMessages(messages);
 }
 
+// Words/tags that hint at who is speaking, checked against data-testid,
+// data-message-author-role, data-role, role, class, and tag name.
+const ROLE_HINT_RE = /user|human|assistant|model|ai\b|bot|gpt|claude|gemini/i;
+
+// Walk the matched element and a few ancestors looking for a role hint.
+// Some platforms put the role marker on a wrapper a level or two above the
+// element whose class/testid actually matched our "looks like a message"
+// selector, so checking only the matched element itself misses it and
+// everything falls back to "unknown".
+function findRoleNearby($, el) {
+  let $cur = $(el);
+  for (let i = 0; i < 5 && $cur && $cur.length; i++) {
+    const testid = $cur.attr('data-testid') || '';
+    const roleAttr = $cur.attr('data-message-author-role') || $cur.attr('data-role') || $cur.attr('role') || '';
+    const cls = $cur.attr('class') || '';
+    const tag = ($cur.get(0) && $cur.get(0).tagName) || '';
+    const haystack = `${testid} ${roleAttr} ${cls} ${tag}`;
+    const match = haystack.match(ROLE_HINT_RE);
+    if (match) return match[0].toLowerCase();
+    $cur = $cur.parent();
+  }
+  return null;
+}
+
 function tryDomExtract(html) {
   const $ = cheerio.load(html);
   $('script, style, nav, footer, header, svg').remove();
 
-  const candidates = $('[data-message-author-role], [data-testid*="message"], [class*="message"], [class*="turn"]');
-  const turns = [];
+  // Strip per-message toolbar/menu chrome (Copy / Report / Regenerate /
+  // share buttons, etc.) BEFORE reading any text, so it can't get glued
+  // onto the actual message text when we read a container's .text().
+  $(
+    'button, [role="button"], [role="toolbar"], [role="menu"], [role="menuitem"], ' +
+    '[class*="toolbar" i], [class*="actions" i], [class*="menu" i], [class*="dropdown" i], ' +
+    '[aria-label*="copy" i], [aria-label*="report" i], [aria-label*="regenerate" i], [aria-label*="share" i]'
+  ).remove();
 
+  const all = $(
+    '[data-message-author-role], [data-testid*="message" i], [class*="message" i], ' +
+    '[class*="turn" i], user-query, user-query-content, model-response, message-content'
+  ).toArray();
+
+  // If a matched container has ANOTHER matched container nested inside it,
+  // reading .text() on the outer one double-counts the inner one's content
+  // (and often pulls in stray sibling text like timestamps). Keep only the
+  // innermost ("leaf") matches.
+  const candidates = all.filter((el) => {
+    return !all.some((other) => other !== el && $(other).parents().toArray().includes(el));
+  });
+
+  const turns = [];
   if (candidates.length) {
-    candidates.each((_, el) => {
+    candidates.forEach((el) => {
       const $el = $(el);
-      const role =
-        $el.attr('data-message-author-role') ||
-        ($el.attr('class') || '').match(/user|assistant|human|ai|bot/i)?.[0] ||
-        'unknown';
-      const text = $el.text().trim();
-      if (text) turns.push({ role: role.toLowerCase(), text });
+      const role = findRoleNearby($, el) || 'unknown';
+      const text = $el.text().replace(/\s+/g, ' ').trim();
+      if (text) turns.push({ role, text });
     });
   }
 
@@ -337,6 +377,67 @@ function tryDomExtract(html) {
 
   const bodyText = $('body').text().replace(/\n{3,}/g, '\n\n').trim();
   return bodyText ? [{ role: 'page', text: bodyText }] : null;
+}
+
+// ── Cross-platform cleanup pass ──────────────────────────────────────────
+// Applied to whatever turns came back, regardless of which method found
+// them (window-hydration / structured / dom-fallback). Some platforms
+// render a hidden or on-page "preview" blurb used for link-unfurling
+// (share cards), phrased like "You said: hi. Claude responded: Hey!" —
+// that's never a real message, so it gets dropped rather than shown as
+// its own (mislabeled) turn. Leftover toolbar-label fragments and
+// duplicated/overlapping consecutive turns are also cleaned up here.
+
+function isPreviewBlurbFragment(text) {
+  // Catches both "You said: ..." and "<Assistant name> responded: ..."
+  // whether they show up glued together or as separate turns.
+  return /^\s*you\s+said\s*:/i.test(text) || /^\s*[a-z0-9 .'"-]{1,40}\bresponded\s*:/i.test(text);
+}
+
+const UI_CHROME_WORDS = [
+  'copy public link',
+  'copy link',
+  'copy prompt',
+  'report',
+  'regenerate response',
+  'regenerate',
+  'share',
+  'edit response',
+  'edit',
+  'like',
+  'dislike',
+];
+
+function isUiChromeOnly(text) {
+  const lower = text.toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!lower) return true;
+  const stripped = UI_CHROME_WORDS.reduce((s, w) => s.split(w).join(''), lower);
+  return stripped.trim().length === 0;
+}
+
+function cleanupTurns(turns) {
+  const cleaned = [];
+  for (const raw of turns) {
+    const text = (raw.text || '').replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    if (isPreviewBlurbFragment(text)) continue;
+    if (isUiChromeOnly(text)) continue;
+
+    const prev = cleaned[cleaned.length - 1];
+    if (prev) {
+      const a = prev.text;
+      const b = text;
+      // Collapse exact repeats, and cases where one turn's text is fully
+      // contained in the other's (duplicate/overlapping DOM matches) —
+      // keep whichever version is longer/more complete.
+      if (a === b || a.includes(b) || b.includes(a)) {
+        if (b.length > a.length) prev.text = b;
+        continue;
+      }
+    }
+    cleaned.push({ ...raw, text });
+  }
+  return cleaned;
 }
 
 const ASSISTANT_ROLE_WORDS = ['assistant', 'ai', 'bot', 'model', 'gpt', 'chatgpt', 'claude', 'gemini', 'grok'];
@@ -413,7 +514,7 @@ async function summarizeWithGemini(text) {
 }
 
 app.post('/api/summarize', async (req, res) => {
-  
+
   const { text: rawText, textB64 } = req.body || {};
 
   let text = rawText;
@@ -475,6 +576,8 @@ app.post('/api/extract', async (req, res) => {
       turns = tryDomExtract(html);
       method = 'dom-fallback';
     }
+
+    if (turns) turns = cleanupTurns(turns);
 
     if (!turns || !turns.length) {
       if (gatedStatus) {

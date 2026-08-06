@@ -325,6 +325,13 @@ const ROLE_HINT_RE = /user|human|assistant|model|ai\b|bot|gpt|claude|gemini/i;
 function findRoleNearby($, el) {
   let $cur = $(el);
   for (let i = 0; i < 5 && $cur && $cur.length; i++) {
+    // Claude's assistant-turn wrapper carries a `data-test-render-count`
+    // attribute (see WAIT_SELECTORS.claude above) but no attribute or
+    // class actually containing the word "assistant"/"claude"/etc, so the
+    // generic keyword match below would never catch it — check for it
+    // explicitly first.
+    if ($cur.attr('data-test-render-count') != null) return 'assistant';
+
     const testid = $cur.attr('data-testid') || '';
     const roleAttr = $cur.attr('data-message-author-role') || $cur.attr('data-role') || $cur.attr('role') || '';
     const cls = $cur.attr('class') || '';
@@ -347,12 +354,14 @@ function tryDomExtract(html) {
   $(
     'button, [role="button"], [role="toolbar"], [role="menu"], [role="menuitem"], ' +
     '[class*="toolbar" i], [class*="actions" i], [class*="menu" i], [class*="dropdown" i], ' +
-    '[aria-label*="copy" i], [aria-label*="report" i], [aria-label*="regenerate" i], [aria-label*="share" i]'
+    '[aria-label*="copy" i], [aria-label*="report" i], [aria-label*="regenerate" i], [aria-label*="share" i], ' +
+    '[aria-label*="expand" i], [aria-label*="good response" i], [aria-label*="bad response" i]'
   ).remove();
 
   const all = $(
-    '[data-message-author-role], [data-testid*="message" i], [class*="message" i], ' +
-    '[class*="turn" i], user-query, user-query-content, model-response, message-content'
+    '[data-message-author-role], [data-testid*="message" i], [data-test-render-count], ' +
+    '[class*="message" i], [class*="turn" i], [class*="prose" i], [class*="markdown" i], ' +
+    '[class*="response" i], user-query, user-query-content, model-response, message-content'
   ).toArray();
 
   // If a matched container has ANOTHER matched container nested inside it,
@@ -381,17 +390,17 @@ function tryDomExtract(html) {
 
 // ── Cross-platform cleanup pass ──────────────────────────────────────────
 // Applied to whatever turns came back, regardless of which method found
-// them (window-hydration / structured / dom-fallback). Some platforms
-// render a hidden or on-page "preview" blurb used for link-unfurling
-// (share cards), phrased like "You said: hi. Claude responded: Hey!" —
-// that's never a real message, so it gets dropped rather than shown as
-// its own (mislabeled) turn. Leftover toolbar-label fragments and
-// duplicated/overlapping consecutive turns are also cleaned up here.
+// them (window-hydration / structured / dom-fallback).
 
-function isPreviewBlurbFragment(text) {
-  // Catches both "You said: ..." and "<Assistant name> responded: ..."
-  // whether they show up glued together or as separate turns.
-  return /^\s*you\s+said\s*:/i.test(text) || /^\s*[a-z0-9 .'"-]{1,40}\bresponded\s*:/i.test(text);
+// Some platforms glue an accessibility label straight onto the front of
+// the real message text in the same text node — e.g. Gemini's user turns
+// come through as "You said Hi Rudransh, I came across..." where "You
+// said" is a screen-reader label, not part of the actual message. This
+// strips just that leading label rather than dropping the whole turn,
+// since (unlike an initial, wrong hypothesis) the rest of the text is a
+// completely real message that needs to stay.
+function stripLeadingVoicePrefix(text) {
+  return text.replace(/^\s*you\s+said:?\s+/i, '');
 }
 
 const UI_CHROME_WORDS = [
@@ -406,6 +415,12 @@ const UI_CHROME_WORDS = [
   'edit',
   'like',
   'dislike',
+  'expand text',
+  'collapse text',
+  'good response',
+  'bad response',
+  'thumb up',
+  'thumb down',
 ];
 
 function isUiChromeOnly(text) {
@@ -415,12 +430,54 @@ function isUiChromeOnly(text) {
   return stripped.trim().length === 0;
 }
 
+// Recovers roles for turns the DOM pass couldn't label ("unknown"), by
+// alternating outward from whichever turns WERE correctly identified.
+// Real conversations strictly alternate speakers, so a run of "unknown"
+// turns sitting between (or next to) correctly-labeled ones can be
+// resolved purely from their position — this is what actually fixes
+// Gemini's assistant turns, which come through with no role marker at
+// all even though the user turns right next to them are labeled fine.
+function inferRolesByAlternation(turns) {
+  const isUserRole = (role) => ['user', 'human'].includes((role || '').toLowerCase());
+  const isKnown = (t) => t.role && t.role.toLowerCase() !== 'unknown';
+
+  if (!turns.some(isKnown)) {
+    // Nothing at all to anchor to — fall back to plain alternation,
+    // starting with the user, since a conversation always opens there.
+    return turns.map((t, i) => ({ ...t, role: i % 2 === 0 ? 'user' : 'assistant' }));
+  }
+
+  return turns.map((t, i) => {
+    if (isKnown(t)) return t;
+
+    let nearestIndex = -1;
+    let nearestDist = Infinity;
+    turns.forEach((other, j) => {
+      if (!isKnown(other)) return;
+      const dist = Math.abs(j - i);
+      if (dist < nearestDist) {
+        nearestDist = dist;
+        nearestIndex = j;
+      }
+    });
+
+    if (nearestIndex === -1) return { ...t, role: i % 2 === 0 ? 'user' : 'assistant' };
+
+    const sameParity = Math.abs(nearestIndex - i) % 2 === 0;
+    const anchorIsUser = isUserRole(turns[nearestIndex].role);
+    const thisIsUser = sameParity ? anchorIsUser : !anchorIsUser;
+    return { ...t, role: thisIsUser ? 'user' : 'assistant' };
+  });
+}
+
 function cleanupTurns(turns) {
+  const withRoles = inferRolesByAlternation(turns);
+
   const cleaned = [];
-  for (const raw of turns) {
-    const text = (raw.text || '').replace(/\s+/g, ' ').trim();
+  for (const raw of withRoles) {
+    let text = (raw.text || '').replace(/\s+/g, ' ').trim();
+    text = stripLeadingVoicePrefix(text);
     if (!text) continue;
-    if (isPreviewBlurbFragment(text)) continue;
     if (isUiChromeOnly(text)) continue;
 
     const prev = cleaned[cleaned.length - 1];
